@@ -1,6 +1,11 @@
 # If you come from bash you might have to change your $PATH.
 # export PATH=$HOME/bin:/usr/local/bin:$PATH
 
+# Zsh speedup
+DISABLE_AUTO_UPDATE="true"
+DISABLE_MAGIC_FUNCTIONS="true"
+DISABLE_COMPFIX="true"
+
 # Path to your oh-my-zsh installation.
 export ZSH="$HOME/.oh-my-zsh"
 
@@ -75,7 +80,11 @@ COMPLETION_WAITING_DOTS="true"
 # Custom plugins may be added to $ZSH_CUSTOM/plugins/
 # Example format: plugins=(rails git textmate ruby lighthouse)
 # Add wisely, as too many plugins slow down shell startup.
-plugins=(gitfast colored-man-pages asdf golang) # https://github.com/ohmyzsh/ohmyzsh/wiki/Plugins
+plugins=(
+    git
+    colored-man-pages
+    asdf # https://github.com/ohmyzsh/ohmyzsh/wiki/Plugins
+)
 
 source $ZSH/oh-my-zsh.sh
 
@@ -93,6 +102,8 @@ source $ZSH/oh-my-zsh.sh
 #   export EDITOR='mvim'
 # fi
 
+
+
 # Compilation flags
 # export ARCHFLAGS="-arch x86_64"
 
@@ -105,14 +116,15 @@ source $ZSH/oh-my-zsh.sh
 # alias zshconfig="mate ~/.zshrc"
 # alias ohmyzsh="mate ~/.oh-my-zsh"
 
-# Source .venv to prevent installing packages globally
-source $HOME/.venv/bin/activate
 
 # Load library path
 LD_LIBRARY_PATH=/usr/local/lib
 
 # Appimages
 export PATH="$HOME/AppImages:$PATH"
+
+# Neovim
+export PATH="$HOME/AppImages/nvim-linux-x86_64/bin:$PATH"
 
 # Tmux
 [[ -d ~/.tmux ]] || mkdir ~/.tmux
@@ -122,90 +134,27 @@ alias tmux='tmux -S ~/.tmux/dev'
 export EDITOR="nvim"
 
 ## log tasks - https://bsky.app/profile/chrisalbon.com/post/3ld24aoq4ik2p
+# Define path to your log file
 log_task() {
-   # Define path to your log file
-    local log_file="$HOME/Documents/work_log.txt"
-
-   # Get current ISO 8601 timestamp
-   local timestamp=$(date -u +"%Y-%m-%d")
+    local TASK_FILE="$HOME/Documents/work_log.md"
+    # Get current ISO 8601 timestamp
+    local timestamp=$(date -u +"%Y-%m-%d")
 
     # Append timestamp and message to log file
-    echo "$timestamp $*" >> "$log_file"
+    echo "$timestamp $*" >> "$TASK_FILE"
 
     # Confirm that task was added
     echo "Logged: $timestamp $*"
 }
 ## log tasks
 
-## Julia
-# >>> juliaup initialize >>>
-# !! Contents within this block are managed by juliaup !!
-path=($HOME'/.juliaup/bin' $path)
-export PATH
-# <<< juliaup initialize <<<
-export JULIA_NUM_THREADS=6 # $ julia --proj --threads auto 
-                           #   julia> using Base.Threads
-                           #   julia> nthreads()
-                           #   8
-                           # [ Info: For best performance, `JULIA_NUM_THREADS` (8) should be less than number of CPU threads (8).
-## Julia
+## asdf > v0.16
+export PATH=$HOME/.asdf/bin:$PATH
+export PATH="${ASDF_DATA_DIR:-$HOME/.asdf}/shims:$PATH"
+fpath=(${ASDF_DATA_DIR:-$HOME/.asdf}/completions $fpath)  # append completions to fpath
+export KERL_CONFIGURE_OPTIONS="--disable-debug --without-javac"  # asdf-erlang https://github.com/asdf-vm/asdf-erlang
+## asdf > v0.16
 
-## MongoDB
-export MONGODB_LIB="/var/lib/mongodb"
-export MONGODB_LOG="/var/log/mongodb"
-alias mongo_before_start_if_error="sudo systemctl daemon-reload"
-alias mongo_start="sudo systemctl start mongod"
-alias mongo_restart="sudo systemctl restart mongod"
-alias mongo_verify_up="sudo systemctl status mongod"
-alias mongo_stop="sudo service mongod stop"
-alias mongo_start_after_sys_reboot="sudo systemctl enable mongod"
-alias mongo_compass_download="curl -O https://downloads.mongodb.com/compass/mongodb-compass_1.42.2_amd64.deb ~/Downloads"
-export CONNECTION_STRING_MONGODB="mongodb://127.0.0.1:27017"
-## MongoDB
-
-## asdf
-# Before `asdf install` https://github.com/asdf-vm/asdf-erlang?tab=readme-ov-file#before-asdf-install
-. "$HOME/.asdf/asdf.sh"
-export ASDF_DIR=$HOME/.asdf
-fpath=(${ASDF_DIR}/completions $fpath)
-# asdf-erlang https://github.com/asdf-vm/asdf-erlang
-export KERL_CONFIGURE_OPTIONS="--disable-debug --without-javac"
-
-# Function to update asdf, its plugins, and installed programs
-asdf_update_all() {
-    echo "Updating asdf..."
-    asdf update
-
-    echo "Updating asdf plugins..."
-    asdf plugin update --all
-
-    echo "Updating installed programs and removing old versions..."
-    local keep_versions=2  # Change this to keep more or fewer old versions
-
-   asdf list | cut -d' ' -f1 | grep -v '^$' | sort -u | while read -r package; do
-        echo "Processing $package..."
-        
-        # Get current version before update
-        local current_version=$(asdf current "$package" | awk '{print $2}')
-        
-        # Install latest version
-        local latest_version=$(asdf latest "$package")
-        asdf install "$package" "$latest_version"
-        asdf global "$package" "$latest_version"
-        
-        # Remove old versions, keeping the specified number of recent versions
-        local versions_to_remove=$(asdf list "$package" | grep -v "$current_version" | grep -v "$latest_version" | sort -Vr | tail -n +$((keep_versions + 1)))
-        if [ -n "$versions_to_remove" ]; then
-            echo "$versions_to_remove" | xargs -I{} asdf uninstall "$package" {}
-        fi
-    done
-
-    echo "Reshim asdf..."
-    asdf reshim 
-
-    echo "ASDF update complete!"
-}
-## asdf
 
 rm -f ~/.zsh_history
 # $ crontab -e
@@ -230,14 +179,55 @@ function update_ollama_fortnightly() {
     if [[ $time_diff -ge $two_weeks ]]; then
         echo "Running ollama script..."
         curl -fsSL https://ollama.com/install.sh | sh
-        
+
         # Update the last run time
         echo "$current_time" > "$last_run_file"
     fi
 }
-#
+
 update_ollama_fortnightly
 ## Ollama
+
+## List big packages
+function list_big_packages() {
+  if command -v dpkg-query >/dev/null 2>&1; then
+    # Debian-based systems: size is in kilobytes, converting to MiB
+    dpkg-query -Wf '${Installed-Size}\t${Package}\n' | \
+      sort -n -r | \
+      awk '{size_mib = $1/1024; printf (size_mib==int(size_mib) ? "%.0f MiB\t%s\n" : "%.1f MiB\t%s\n"), size_mib, $2}' | \
+      head -n 20
+  elif command -v rpm >/dev/null 2>&1; then
+    # Fedora-based systems using rpm:
+    # rpm returns package size in kilobytes (without decimal)
+    rpm -qa --qf '%{size}\t%{name}\n' | \
+      sort -n -r | \
+      awk '{size_mib = $1/1024; printf (size_mib==int(size_mib) ? "%.0f MiB\t%s\n" : "%.1f MiB\t%s\n"), size_mib, $2}' | \
+      head -n 20
+  else
+    echo "Neither dpkg-query nor rpm found. Unsupported system."
+    return 1
+  fi
+}
+## List big packages
+
+## Find and replace
+function replace() {
+  if [ "$#" -ne 2 ]; then
+    printf "Usage: replace <search> <replace>\n"
+    return 1
+  fi
+  local search=$1
+  local replace=$2
+
+  # GNU sed:
+  find . -type f \
+    -exec sed -i "s/${search}/${replace}/g" {} +
+
+  # If you’re on macOS/BSD, use:
+  # find . -type f \
+  #   -exec sed -i '' "s/${search}/${replace}/g" {} +
+}
+## Find and replace
 
 ## General aliases
 alias yt-dlp_mp3="yt-dlp -x --audio-format mp3"
@@ -260,7 +250,7 @@ alias dos_unix_convert="sed -i -e 's/\r$//' "
 alias weather="curl https://wttr.in/"
 alias apt_upd="sudo apt update && sudo apt upgrade && sudo apt autoremove --purge && sudo apt autoclean" # Update OS packages
 vid_total_dur_hrs() {
-    find . -maxdepth 1 -exec ffprobe -v quiet -of csv=p=0 -show_entries format=duration {} \; | 
+    find . -maxdepth 1 -exec ffprobe -v quiet -of csv=p=0 -show_entries format=duration {} \; |
         awk '{s+=$0} END {print s/3600}'
 }
 alias c="xclip -selection clipboard"
@@ -274,46 +264,99 @@ alias rm_docker_installation="sudo dnf remove docker \
                   docker-selinux \
                   docker-engine-selinux \
                   docker-engine"
+alias docker="podman"
 alias podman_stop_all='for id in $(podman ps -q); do echo "Stopping container: $id"; podman stop $id; done; echo "All containers have been stopped."'
 alias podman_rmc="podman rm -f $(podman ps -aq)"
 alias podman_rmi="podman rmi $(podman images -aq)"
 alias podman_prune="podman system prune -af --volumes"
-alias git_prune='git fetch -p && git branch -vv | grep ": gone]" | awk "{print \$1}" | { branches=$(cat); echo "Delete these local branches that no longer exist on remote? [y/N]"; echo "$branches"; } | xargs -p git branch -D'
+alias podman_build_run="podman_prune && podman build -t my-container . && podman run -it my-container"
+alias git_prune='git fetch -p && git branch -vv | grep ": gone]" | awk "{print \$1}" > /tmp/gone_branches && cat /tmp/gone_branches | { echo "Delete these local branches that no longer exist on remote? [y/N]"; cat; } && read -q "REPLY?Proceed? " && git branch -D $(cat /tmp/gone_branches)'
 alias grep="grep --color=auto"
 alias rm_pycache="find . -type d -name "__pycache__" -exec rm -r {} +"
 ## General aliases
 
-## The following lines were added by compinstall
-zstyle ':completion:*' completer _complete _ignored
-zstyle :compinstall filename '$HOME/.zshrc'
-autoload -Uz compinit
-compinit
-## End of lines added by compinstall
+## PiperTTS
+PATH=$PATH:$HOME/AppImage/piper
+export PATH
+alias piper="./piper --model /usr/share/piper-voices/en_GB-alba-medium.onnx"
+## PiperTTS
 
+## Convert .epub to .md
+epub2md() {
+  local input="$1"
+  local output="${2:-${input%.*}.md}"
+  pandoc -f epub -t html "$input" | lynx -dump -stdin -nomargins -width=1000 > "$output"
+}
+# Add completion definition
+_epub2md() {
+  _arguments '1:epub file:_files -g "*.epub"' '2:output file:_files'
+}
+compdef _epub2md epub2md
+## Convert .epub to .md
+
+## Completion
+fpath=(~/.zsh/completion $fpath)
+# Zsh speedup - Smarter completion initialization
+autoload -Uz compinit
+if [ "$(date +'%j')" != "$(stat -f '%Sm' -t '%j' ~/.zcompdump 2>/dev/null)" ]; then
+    compinit
+else
+    compinit -C
+fi
+# Load git completions for aliases
+zstyle ':completion:*:*:git:*' user-commands ${${(k)commands[(I)git-*]}#git-}
+## Completion
+
+### Python
 # uv uvx
 export PATH=$HOME/.local/bin:$PATH
+# Fix completions for uv run https://github.com/astral-sh/uv/issues/8432#issuecomment-2867318195
+_uv_run_mod() {
+    if [[ "$words[2]" == "run" && "$words[CURRENT]" != -* ]]; then
+        _arguments '*:filename:_files'
+    else
+        _uv "$@"
+    fi
+}
+compdef _uv_run_mod uv
 
-## Golang
-export GOPATH=$HOME/go
-export PATH=$PATH:$GOPATH/bin
-## Golang
+# Clean __pycache__
+clean_pycache() {
+  local target_dir="${1:-.}"
+  find "$target_dir" -type d -name "__pycache__" -print -exec rm -rf {} \; 2>/dev/null
+  echo "Cleaned __pycache__ directories from $target_dir"
+}
 
-## Deno
-fpath=(~/.zsh $fpath)
-autoload -U compinit && compinit
+# Source .venv to prevent installing packages globally
+source $HOME/.venv/bin/activate
+# Maintain PATH after venv activation
+function activate-venv() {
+  local _OLD_PATH="$PATH"
+  # first argument = path to your venv folder
+  source "$1/bin/activate"
+  # now force-restore the rest of the PATH
+  export PATH="$VIRTUAL_ENV/bin:$_OLD_PATH"
+}
+### Python
+
+# Deno
 . "$HOME/.deno/env"
-## Deno
 
-## Clojure installation path
-export PATH=$HOME/.clojure/bin:$PATH
-alias clj_rebel="clj -M:repl"
-export TERM=xterm-256color # For Tmux to show correct colours
-export PATH=$PATH:~/.vim/plugged/vim-iced/bin # vim-iced
-## Clojure installation path
-
-# Print todo list
+# Print todo list - https://github.com/ai-mindset/config/blob/main/task.sh
+# Save in PATH, as `task`
 if command -v glow &>/dev/null; then
-  todo.sh pending | glow
+    task pending | glow
 else
-  todo.sh pending
+    task pending
 fi
+
+# Node Version Manager
+export NVM_DIR="$HOME/.nvm"
+[ -s "$NVM_DIR/nvm.sh" ] && \. "$NVM_DIR/nvm.sh"  # This loads nvm
+[ -s "$NVM_DIR/bash_completion" ] && \. "$NVM_DIR/bash_completion"  # This loads nvm bash_completion
+
+# Azure products
+# https://github.com/Azure/azure-functions-core-tools?tab=readme-ov-file#telemetry
+export FUNCTIONS_CORE_TOOLS_TELEMETRY_OPTOUT=1
+# https://github.com/Azure/azure-cli?tab=readme-ov-file#telemetry-configuration
+az config set core.collect_telemetry=no
