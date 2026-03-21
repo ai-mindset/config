@@ -58,9 +58,21 @@ task() {
       local week_later=$(date -u -v+7d +"%Y-%m-%d" 2>/dev/null || date -u -d "+7 days" +"%Y-%m-%d")
       echo "Tasks due in the next 7 days:"
       awk -v today="$today" -v week="$week_later" '$0 ~ /- \[ \]/ && $0 ~ /📅/ {
-        split($0, a, "📅"); split(a[2], b, " ");
-        if (b[2] >= today && b[2] <= week) print $0
+        split($0, a, "📅"); gsub(/^ */, "", a[2]); split(a[2], b, " ");
+        if (b[1] >= today && b[1] <= week) print $0
       }' "$TASK_FILE" | cat -n || echo "No tasks due this week."
+      ;;
+
+    lastweek|lw)
+      local weeks=${2:-1}
+      local days=$((weeks * 7))
+      local today=$(date -u +"%Y-%m-%d")
+      local weeks_ago=$(date -u -v-${days}d +"%Y-%m-%d" 2>/dev/null || date -u -d "-${days} days" +"%Y-%m-%d")
+      echo "Tasks completed in the last ${weeks} week(s):"
+      awk -v start="$weeks_ago" -v end="$today" '$0 ~ /- \[x\]/ && $0 ~ /✅/ {
+        split($0, a, "✅"); gsub(/^ */, "", a[2]); split(a[2], b, " ");
+        if (b[1] >= start && b[1] <= end) print $0
+      }' "$TASK_FILE" | cat -n || echo "No tasks completed in the last ${weeks} week(s)."
       ;;
 
     pending|p)
@@ -80,23 +92,28 @@ task() {
 
     done|d)
       if [[ "$2" =~ ^[0-9]+$ ]]; then
-        local task_num=$2
-
-        # Get the Nth pending task directly
-        local line_info=$(grep -n -F -- "- [ ]" "$TASK_FILE" | sed -n "${task_num}p")
-
-        if [[ -z "$line_info" ]]; then
-          echo "Error: Task number out of range. Run 'task pending' to see available tasks."
-          return 1
-        fi
-
-        # Extract the actual line number in the task file
-        local file_line_num=$(echo "$line_info" | cut -d':' -f1)
-
-        # Mark as completed with date
+        # Get list of pending tasks once before making any changes
+        local pending_tasks=$(grep -n -F -- "- [ ]" "$TASK_FILE")
         local completion_date=$(date -u +"%Y-%m-%d")
-        sed -i "${file_line_num}s/- \\[ \\]/- \\[x\\] ✅ $completion_date/" "$TASK_FILE"
-        echo "Task $task_num marked as completed"
+
+        # Process each task number
+        for task_num in "${@:2}"; do
+          if [[ "$task_num" =~ ^[0-9]+$ ]]; then
+            local line_info=$(echo "$pending_tasks" | sed -n "${task_num}p")
+
+            if [[ -z "$line_info" ]]; then
+              echo "Error: Task number out of range. Run 'task pending' to see available tasks."
+              continue
+            fi
+
+            # Extract line number and mark as completed
+            local file_line_num=$(echo "$line_info" | cut -d':' -f1)
+            sed -i "${file_line_num}s/- \\[ \\]/- \\[x\\] ✅ $completion_date/" "$TASK_FILE"
+            echo "Task $task_num marked as completed"
+          else
+            echo "Error: Invalid task number: $task_num"
+          fi
+        done
       else
         # List completed tasks
         echo "Completed tasks:"
@@ -154,6 +171,7 @@ task() {
       echo "  add|a [date] <text>  Add a new task with optional due date (YYYY-MM-DD)"
       echo "  today|t              List tasks due today"
       echo "  week|w               List tasks due in the next 7 days"
+      echo "  lastweek|lw [weeks]  List tasks completed in the last X weeks (default: 1)"
       echo "  pending|p            List all pending tasks"
       echo "  done|d [num]         Mark task as complete or list completed tasks"
       echo "  cancel|c [num]       Mark task as cancelled or list cancelled tasks"

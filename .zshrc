@@ -1,3 +1,10 @@
+# Enable Powerlevel10k instant prompt. Should stay close to the top of ~/.zshrc.
+# Initialization code that may require console input (password prompts, [y/n]
+# confirmations, etc.) must go above this block; everything else may go below.
+if [[ -r "${XDG_CACHE_HOME:-$HOME/.cache}/p10k-instant-prompt-${(%):-%n}.zsh" ]]; then
+  source "${XDG_CACHE_HOME:-$HOME/.cache}/p10k-instant-prompt-${(%):-%n}.zsh"
+fi
+
 # If you come from bash you might have to change your $PATH.
 # export PATH=$HOME/bin:/usr/local/bin:$PATH
 
@@ -80,11 +87,7 @@ COMPLETION_WAITING_DOTS="true"
 # Custom plugins may be added to $ZSH_CUSTOM/plugins/
 # Example format: plugins=(rails git textmate ruby lighthouse)
 # Add wisely, as too many plugins slow down shell startup.
-plugins=(
-    git
-    colored-man-pages
-    asdf # https://github.com/ohmyzsh/ohmyzsh/wiki/Plugins
-)
+plugins=(git colored-man-pages)
 
 source $ZSH/oh-my-zsh.sh
 
@@ -101,8 +104,6 @@ source $ZSH/oh-my-zsh.sh
 # else
 #   export EDITOR='mvim'
 # fi
-
-
 
 # Compilation flags
 # export ARCHFLAGS="-arch x86_64"
@@ -126,16 +127,25 @@ export PATH="$HOME/AppImages:$PATH"
 # Neovim
 export PATH="$HOME/AppImages/nvim-linux-x86_64/bin:$PATH"
 
+# System-wide editor
+export EDITOR="nvim"
+
 # Tmux
 [[ -d ~/.tmux ]] || mkdir ~/.tmux
 alias tmux='tmux -S ~/.tmux/dev'
 
-# System-wide editor
-export EDITOR="nvim"
+## Show git status on ls
+function ls {
+  # If we’re inside a Git repository, show the short status first
+  git rev-parse --is-inside-work-tree &>/dev/null && git status --short --branch
+  # Run the real ls with whatever arguments were passed
+  command ls "$@"
+}
+## Show git status on ls
 
 ## log tasks - https://bsky.app/profile/chrisalbon.com/post/3ld24aoq4ik2p
 # Define path to your log file
-log_task() {
+function log_task() {
     local TASK_FILE="$HOME/Documents/work_log.md"
     # Get current ISO 8601 timestamp
     local timestamp=$(date -u +"%Y-%m-%d")
@@ -148,45 +158,9 @@ log_task() {
 }
 ## log tasks
 
-## asdf > v0.16
-export PATH=$HOME/.asdf/bin:$PATH
-export PATH="${ASDF_DATA_DIR:-$HOME/.asdf}/shims:$PATH"
-fpath=(${ASDF_DATA_DIR:-$HOME/.asdf}/completions $fpath)  # append completions to fpath
-export KERL_CONFIGURE_OPTIONS="--disable-debug --without-javac"  # asdf-erlang https://github.com/asdf-vm/asdf-erlang
-## asdf > v0.16
-
-
 rm -f ~/.zsh_history
 # $ crontab -e
 # @daily name_of_script.sh
-
-## Ollama
-export OLLAMA_MODELS="/usr/share/ollama/.ollama/models"
-
-function update_ollama_fortnightly() {
-    local last_run_file="$HOME/.last_fortnightly_run"
-    local current_time=$(date +%s)
-    local two_weeks=1209600  # seconds in 2 weeks
-
-    # Create the file if it doesn't exist
-    if [[ ! -f $last_run_file ]]; then
-        echo "0" > "$last_run_file"
-    fi
-
-    local last_run=$(cat "$last_run_file")
-    local time_diff=$((current_time - last_run))
-
-    if [[ $time_diff -ge $two_weeks ]]; then
-        echo "Running ollama script..."
-        curl -fsSL https://ollama.com/install.sh | sh
-
-        # Update the last run time
-        echo "$current_time" > "$last_run_file"
-    fi
-}
-
-update_ollama_fortnightly
-## Ollama
 
 ## List big packages
 function list_big_packages() {
@@ -232,6 +206,8 @@ function replace() {
 ## General aliases
 alias yt-dlp_mp3="yt-dlp -x --audio-format mp3"
 alias yt-dlp_best_format="yt-dlp -f \" bv+ba/b \" "
+# --list-subs: en        English vtt, srt, ttml, srv3, srv2, srv1, json3
+alias yt-dlp_subs="yt-dlp --write-subs --write-auto-sub --skip-download --sub-format \"srt\" "
 alias font_recache="sudo fc-cache -f -v"
 alias pip_rm_all="pip freeze | xargs pip uninstall -y"
 alias url_IP="dig +trace"
@@ -270,48 +246,45 @@ alias podman_rmc="podman rm -f $(podman ps -aq)"
 alias podman_rmi="podman rmi $(podman images -aq)"
 alias podman_prune="podman system prune -af --volumes"
 alias podman_build_run="podman_prune && podman build -t my-container . && podman run -it my-container"
-alias git_prune='git fetch -p && git branch -vv | grep ": gone]" | awk "{print \$1}" > /tmp/gone_branches && cat /tmp/gone_branches | { echo "Delete these local branches that no longer exist on remote? [y/N]"; cat; } && read -q "REPLY?Proceed? " && git branch -D $(cat /tmp/gone_branches)'
 alias grep="grep --color=auto"
-alias rm_pycache="find . -type d -name "__pycache__" -exec rm -r {} +"
+# alias git_prune='git branch | grep -v main | xargs -r git branch -D'
+alias git_prune='git for-each-ref --format="%(refname:short)" refs/heads/ | grep -v main | while read branch; do git branch -D "$branch" 2>/dev/null && echo "Deleted: $branch"; done'
+alias dropcache='sudo sh -c "sync; echo 3 > /proc/sys/vm/drop_caches"' # Free up memory by dropping caches. Use with caution, as it can impact performance temporarily.
 ## General aliases
+
+## yt-dlp download multiple video subs
+function yt-dlp_multi_subs() {
+find . -type f -iname '*.mp4' | while read file; do
+  youtube_id=$(basename "$file" .mp4 | grep -o '\[.*\]' | tr -d '[]')
+  yt-dlp_subs "https://youtu.be/$youtube_id"
+done
+}
+## yt-dlp download multiple video subs
 
 ## PiperTTS
 PATH=$PATH:$HOME/AppImage/piper
 export PATH
-alias piper="./piper --model /usr/share/piper-voices/en_GB-alba-medium.onnx"
+alias piper="piper-tts --model /usr/share/piper-voices/en_GB-alba-medium.onnx"
 ## PiperTTS
 
 ## Convert .epub to .md
-epub2md() {
+function epub2md() {
   local input="$1"
   local output="${2:-${input%.*}.md}"
   pandoc -f epub -t html "$input" | lynx -dump -stdin -nomargins -width=1000 > "$output"
 }
 # Add completion definition
-_epub2md() {
+function _epub2md() {
   _arguments '1:epub file:_files -g "*.epub"' '2:output file:_files'
 }
 compdef _epub2md epub2md
 ## Convert .epub to .md
 
-## Completion
-fpath=(~/.zsh/completion $fpath)
-# Zsh speedup - Smarter completion initialization
-autoload -Uz compinit
-if [ "$(date +'%j')" != "$(stat -f '%Sm' -t '%j' ~/.zcompdump 2>/dev/null)" ]; then
-    compinit
-else
-    compinit -C
-fi
-# Load git completions for aliases
-zstyle ':completion:*:*:git:*' user-commands ${${(k)commands[(I)git-*]}#git-}
-## Completion
-
-### Python
+## Python
 # uv uvx
 export PATH=$HOME/.local/bin:$PATH
 # Fix completions for uv run https://github.com/astral-sh/uv/issues/8432#issuecomment-2867318195
-_uv_run_mod() {
+function _uv_run_mod() {
     if [[ "$words[2]" == "run" && "$words[CURRENT]" != -* ]]; then
         _arguments '*:filename:_files'
     else
@@ -320,8 +293,8 @@ _uv_run_mod() {
 }
 compdef _uv_run_mod uv
 
-# Clean __pycache__
-clean_pycache() {
+# Clear __pycache__
+function clear_pycache() {
   local target_dir="${1:-.}"
   find "$target_dir" -type d -name "__pycache__" -print -exec rm -rf {} \; 2>/dev/null
   echo "Cleaned __pycache__ directories from $target_dir"
@@ -337,26 +310,131 @@ function activate-venv() {
   # now force-restore the rest of the PATH
   export PATH="$VIRTUAL_ENV/bin:$_OLD_PATH"
 }
-### Python
 
-# Deno
-. "$HOME/.deno/env"
+# Autoload .venv when it exists in dir. Deactivate when navigating out of dir
+function python_venv() {
+    local MYVENV="./.venv"
 
-# Print todo list - https://github.com/ai-mindset/config/blob/main/task.sh
-# Save in PATH, as `task`
-if command -v glow &>/dev/null; then
-    task pending | glow
-else
-    task pending
+    # If .venv exists in this directory
+    if [[ -d $MYVENV ]]; then
+        # Get absolute path to this directory's .venv
+        local THIS_VENV="$(cd "$MYVENV" && pwd)"
+
+        # If no venv is active or a different one is active
+        if [[ -z "$VIRTUAL_ENV" || "$VIRTUAL_ENV" != "$THIS_VENV" ]]; then
+            # Deactivate any existing venv
+            [[ -n "$VIRTUAL_ENV" ]] && deactivate > /dev/null 2>&1
+            # Activate this one
+            source $MYVENV/bin/activate > /dev/null 2>&1
+        fi
+    # If no .venv exists and a venv is active, deactivate it
+    elif [[ -n "$VIRTUAL_ENV" ]]; then
+        deactivate > /dev/null 2>&1
+    fi
+}
+
+# Add to the chpwd hook to run whenever directory changes
+autoload -Uz add-zsh-hook
+add-zsh-hook chpwd python_venv
+
+# Run once at shell startup to handle the initial directory
+python_venv
+## Python
+
+## Zig - https://ziglang.org/download/
+export ZIG_HOME="$HOME/.zig"
+export PATH="$ZIG_HOME:$PATH"
+## Zig
+
+## asdf version manager
+export ASDF_DIR="$HOME/.asdf"
+export PATH="$ASDF_DIR/bin:$ASDF_DIR/shims:$PATH"
+## asdf version manager
+
+## Elixir 
+alias burrito='mix deps.get && MIX_ENV=prod mix release $1 --overwrite'
+## Elixir
+
+## SBCL
+alias sbcl="rlwrap -r sbcl"
+## SBCL 
+
+## OpenCode
+# --- server management ---
+tunnel_up()   { ssh -fN server && echo "tunnel up"; }
+tunnel_down() { pkill -f 'ssh -fN server' && echo "tunnel down" || echo "no tunnel"; }
+opencode_ollama() { tunnel_up && opencode }
+ollama_clean() { sudo find /usr/share/ollama/.ollama/models/blobs -name "*-partial" -delete -print }
+server_sleep() { systemctl suspend && echo "server suspended"; }
+# --- server management ---
+
+# If opencode is not installed
+if !command -v opencode &>/dev/null; then
+    echo "OpenCode is not installed. Please install it by running `curl -fsSL https://opencode.ai/install | bash`"
+    exit 1
+fi
+export PATH=$HOME/.opencode/bin:$PATH
+
+clear_opencode_cache() {
+    rm -rf ~/.cache/opencode/*
+    echo "OpenCode cache cleared."
+}
+clear_opencode_history() {
+    rm -rf ~/.local/share/opencode/storage/*
+    echo "OpenCode history cleared."
+}
+clear_opencode() {
+    clear_opencode_cache
+    clear_opencode_history
+}
+## OpenCode 
+
+## Claude Code
+# If Claude Code is not installed
+if !command -v claude &>/dev/null; then
+    echo "Claude Code is not installed. Please install it by running `curl -fsSL https://claude.ai/install.sh | bash`"
+    exit 1
 fi
 
-# Node Version Manager
+# https://support.anthropic.com/en/articles/11940350-claude-code-model-configuration
+# export ANTHROPIC_MODEL_3="claude-3-7-sonnet-20250219" # Model was probably sunset recently
+export ANTHROPIC_MODEL_4="claude-sonnet-4-20250514"
+alias claude4="claude --model $ANTHROPIC_MODEL_4"
+# https://code.claude.com/docs/en/settings#environment-variables
+export DISABLE_AUTOUPDATER=1
+export DISABLE_BUG_COMMAND=1 
+export DISABLE_ERROR_REPORTING=1  
+export DISABLE_TELEMETRY=1
+## Claude Code
+
+## Node Version Manager
 export NVM_DIR="$HOME/.nvm"
 [ -s "$NVM_DIR/nvm.sh" ] && \. "$NVM_DIR/nvm.sh"  # This loads nvm
 [ -s "$NVM_DIR/bash_completion" ] && \. "$NVM_DIR/bash_completion"  # This loads nvm bash_completion
+## Node Version Manager
 
-# Azure products
+## Azure products
 # https://github.com/Azure/azure-functions-core-tools?tab=readme-ov-file#telemetry
 export FUNCTIONS_CORE_TOOLS_TELEMETRY_OPTOUT=1
 # https://github.com/Azure/azure-cli?tab=readme-ov-file#telemetry-configuration
-az config set core.collect_telemetry=no
+az config set core.collect_telemetry=no --only-show-errors
+## Azure products
+
+## Powerlevel10k
+# To customize prompt, run `p10k configure` or edit ~/.p10k.zsh.
+[[ ! -f ~/.p10k.zsh ]] || source ~/.p10k.zsh
+## Powerlevel10k
+
+## Completion
+fpath=(~/.zsh/completion $fpath)
+# Zsh speedup - Smarter completion initialization
+autoload -Uz compinit
+if [ "$(date +'%j')" != "$(stat -f '%Sm' -t '%j' ~/.zcompdump 2>/dev/null)" ]; then
+    compinit
+else
+    compinit -C
+fi
+# Load git completions for aliases
+zstyle ':completion:*:*:git:*' user-commands ${${(k)commands[(I)git-*]}#git-}
+## Completion
+
