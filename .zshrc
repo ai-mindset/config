@@ -116,7 +116,7 @@ export PATH="$HOME/AppImages:$PATH"
 export PATH="$HOME/.duckdb/cli/latest:$PATH"
 
 # Neovim
-alias nvim="$HOME/AppImages/nvim-linux-x86_64/bin/nvim"
+alias nvim="$HOME/AppImages/nvim-linux-x86_64.appimage"
 
 # System-wide editor
 export EDITOR="nvim"
@@ -258,14 +258,14 @@ alias dropcache='sudo sh -c "sync; echo 3 > /proc/sys/vm/drop_caches"' # Free up
 
 ## yt-dlp
 _ytdlp() {
-  local deno_bin="${commands[deno]:-$HOME/.deno/bin/deno}"
+  local bun_bin="${commands[bun]:-$HOME/.bun/bin/bun}"
 
-  if [[ ! -x "$deno_bin" ]]; then
-    print -u2 "yt-dlp: Deno was not found"
+  if [[ ! -x "$bun_bin" ]]; then
+    print -u2 "yt-dlp: Bun was not found"
     return 1
   fi
 
-  command yt-dlp --js-runtimes "deno:$deno_bin" "$@"
+  command yt-dlp --js-runtimes "bun:$bun_bin" "$@"
 }
 
 yt-dlp_mp3() {
@@ -417,10 +417,11 @@ add-zsh-hook chpwd python_venv
 python_venv
 ## /Python
 
-## Deno 
-export PATH="$HOME/.deno/bin:$PATH"
-export DENO_NO_TELEMETRY=1
-## /Deno
+## Bun
+export BUN_INSTALL="$HOME/.bun"
+export PATH="$BUN_INSTALL/bin:$PATH"
+export DO_NOT_TRACK=1
+## /Bun
 
 ## asdf version manager
 export ASDF_DIR="$HOME/.asdf"
