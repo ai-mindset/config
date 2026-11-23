@@ -75,8 +75,9 @@ COMPLETION_WAITING_DOTS="true"
 # Custom plugins may be added to $ZSH_CUSTOM/plugins/
 # Example format: plugins=(rails git textmate ruby lighthouse)
 # Add wisely, as too many plugins slow down shell startup.
-plugins=(git colored-man-pages)
+plugins=(git colored-man-pages golang)
 
+fpath=("$HOME/.zsh/completion" $fpath)
 source $ZSH/oh-my-zsh.sh
 
 # User configuration
@@ -114,6 +115,10 @@ export PATH="$HOME/AppImages:$PATH"
 
 # DuckDB
 export PATH="$HOME/.duckdb/cli/latest:$PATH"
+
+# Go toolchain and binaries installed with `go install`.
+export PATH="/usr/local/go/bin:$HOME/go/bin:$PATH"
+export GOTELEMETRY=0
 
 # Neovim
 alias nvim="$HOME/AppImages/nvim-linux-x86_64.appimage"
@@ -154,6 +159,7 @@ task p
 ## /task
 
 ## poke
+export GITHUB_TOKEN="$(secret-tool lookup application poke host github.com)"
 poke-sync() {
   local token
   if ! token="$(secret-tool lookup application poke host github.com)"; then
@@ -258,14 +264,14 @@ alias dropcache='sudo sh -c "sync; echo 3 > /proc/sys/vm/drop_caches"' # Free up
 
 ## yt-dlp
 _ytdlp() {
-  local bun_bin="${commands[bun]:-$HOME/.bun/bin/bun}"
+  local node_bin="${commands[node]}"
 
-  if [[ ! -x "$bun_bin" ]]; then
-    print -u2 "yt-dlp: Bun was not found"
+  if [[ -z "$node_bin" || ! -x "$node_bin" ]]; then
+    print -u2 "yt-dlp: Node.js was not found"
     return 1
   fi
 
-  command yt-dlp --js-runtimes "bun:$bun_bin" "$@"
+  command yt-dlp --no-js-runtimes --js-runtimes "node:$node_bin" "$@"
 }
 
 yt-dlp_mp3() {
@@ -359,6 +365,35 @@ compdef _epub2md epub2md
 ## Python
 # uv uvx
 export PATH="$HOME/.local/bin:$PATH"
+
+ensure_firacode_nerd_font() {
+  [[ -n ${SSH_CONNECTION:-} ]] && return 0
+
+  local font_dir="$HOME/.local/share/fonts"
+  local font_file="$font_dir/FiraCodeNerdFontMono-Regular.ttf"
+  [[ -s "$font_file" ]] && return 0
+
+  command -v curl >/dev/null 2>&1 || return 1
+  command -v fc-cache >/dev/null 2>&1 || return 1
+  mkdir -p "$font_dir" || return 1
+
+  local download_file
+  download_file="$(mktemp "$font_dir/.FiraCodeNerdFontMono-Regular.XXXXXX")" || return 1
+  if curl -fsSL --connect-timeout 5 --max-time 20 \
+    'https://raw.githubusercontent.com/ryanoasis/nerd-fonts/v3.5.1/patched-fonts/FiraCode/FiraCodeNerdFontMono-Regular.ttf' \
+    -o "$download_file"; then
+    if ! mv "$download_file" "$font_file"; then
+      rm -f "$download_file"
+      return 1
+    fi
+    fc-cache -f "$font_dir"
+  else
+    rm -f "$download_file"
+    return 1
+  fi
+}
+ensure_firacode_nerd_font
+
 # Fix completions for uv run https://github.com/astral-sh/uv/issues/8432#issuecomment-2867318195
 function _uv_run_mod() {
     if [[ "$words[2]" == "run" && "$words[CURRENT]" != -* ]]; then
@@ -416,12 +451,6 @@ add-zsh-hook chpwd python_venv
 # Run once at shell startup to handle the initial directory
 python_venv
 ## /Python
-
-## Bun
-export BUN_INSTALL="$HOME/.bun"
-export PATH="$BUN_INSTALL/bin:$PATH"
-export DO_NOT_TRACK=1
-## /Bun
 
 ## asdf version manager
 export ASDF_DIR="$HOME/.asdf"
@@ -540,11 +569,10 @@ export DISABLE_TELEMETRY=1
  fi
 ## /Codex
 
-## Node Version Manager
-# export NVM_DIR="$HOME/.nvm"
-# [ -s "$NVM_DIR/nvm.sh" ] && \. "$NVM_DIR/nvm.sh"  # This loads nvm
-# [ -s "$NVM_DIR/bash_completion" ] && \. "$NVM_DIR/bash_completion"  # This loads nvm bash_completion
-## /Node Version Manager
+## Bun
+export BUN_INSTALL="$HOME/.bun"
+export PATH="$BUN_INSTALL/bin:$PATH"
+## /Bun
 
 ## Azure products
 # https://github.com/Azure/azure-functions-core-tools?tab=readme-ov-file#telemetry
@@ -685,14 +713,6 @@ az-logs() {
 ## /Azure products
 
 ## Completion
-fpath=("$HOME/.zsh/completion" $fpath)
-# Zsh speedup - Smarter completion initialization
-autoload -Uz compinit
-if [ "$(date +'%j')" != "$(stat -f '%Sm' -t '%j' "$HOME/.zcompdump" 2>/dev/null)" ]; then
-    compinit
-else
-    compinit -C
-fi
 # Complete external git-* subcommands
 zstyle ':completion:*:*:git:*' user-commands ${${(k)commands[(I)git-*]}#git-}
 ## /Completion
