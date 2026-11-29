@@ -569,10 +569,9 @@ export DISABLE_TELEMETRY=1
  fi
 ## /Codex
 
-## Bun
-export BUN_INSTALL="$HOME/.bun"
-export PATH="$BUN_INSTALL/bin:$PATH"
-## /Bun
+## Odin
+export PATH="$HOME/.local/opt/odin-dev-2026-11a/odin-linux-amd64-nightly+2026-11-03:$PATH"
+## /Odin
 
 ## Azure products
 # https://github.com/Azure/azure-functions-core-tools?tab=readme-ov-file#telemetry
