@@ -2,6 +2,12 @@
 
 A set of utilities and configurations that make my life easier
 
+## `opencode_setup.sh`
+
+Interactive Zsh setup for OpenCode V2 with an Ollama server over SSH. Requires Python 3, curl, and SSH. Generates `~/.opencode/opencode.json` with native V2 providers, model capabilities, and ordered permissions for build and plan agents. Both agents use a zero-temperature model variant, with thinking enabled.
+
+Run `zsh opencode_setup.sh`, choose `opencode.json` (or both files), and confirm regeneration to replace an existing V1 config. Keep the SSH tunnel to Ollama available while selecting models. The optional GGUF import downloads and prepares the model on the server only when selected.
+
 ## `ocr.sh`[^1]
 
 Small shell script that extracts text from images using "llama 3.2". Requires [ollama](https://ollama.com/) and [llama3.2-vision](https://ollama.com/library/llama3.2-vision)

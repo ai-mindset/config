@@ -1,7 +1,7 @@
 #!/usr/bin/env zsh
 set -euo pipefail
 
-echo "=== OpenCode + Ollama Server Setup ==="
+echo "=== OpenCode V2 + Ollama Server Setup ==="
 
 # --- SSH setup ---
 if grep -q "^Host server$" ~/.ssh/config 2>/dev/null; then
@@ -206,14 +206,18 @@ else:
     build_model = ids[int(sys.argv[2]) - 1]
     plan_model  = ids[int(sys.argv[3]) - 1]
 
-entries = []
-for mid in ids:
-    key  = sanitise(mid)
-    name = pretty_name(mid)
-    entries.append(
-        f'                \"{key}\": {{\"id\": \"{mid}\", \"name\": \"{name}\", \"tools\": true, \"options\": {{\"extraBody\": {{\"think\": true}}}}}}'
-    )
-model_entries = ',\n'.join(entries)
+# V2 applies sampling settings on models/variants, not on agents.
+models = {
+    sanitise(mid): {
+        'modelID': mid,
+        'name': pretty_name(mid),
+        'capabilities': {'tools': True},
+        'body': {'think': True},
+        'variants': [{'id': 'zero-temperature', 'body': {'temperature': 0}}],
+    }
+    for mid in ids
+}
+model_entries = '\n'.join('            ' + line for line in json.dumps(models, indent=4).splitlines()[1:-1])
 print(f'{model_entries}|||{sanitise(build_model)}|||{sanitise(plan_model)}')
 " "$( [[ $MODEL_CHOICE == "2" ]] && echo manual || echo default )" \
   "$( [[ $MODEL_CHOICE == "2" ]] && echo $BUILD_IDX || echo 0 )" \
@@ -231,15 +235,17 @@ print(f'{model_entries}|||{sanitise(build_model)}|||{sanitise(plan_model)}')
 fi
 
 # --- Generate opencode.json ---
+# V2 appends agent permissions after global rules. Keep build overrides narrow
+# so broad agent rules cannot override the shared environment/lock-file guards.
 if [[ $GEN_OPENCODE == true ]]; then
     cat > "$OPENCODE_CONFIG_DIR/opencode.json" <<EOF
 {
     "\$schema": "https://opencode.ai/config.json",
-    "provider": {
+    "providers": {
         "ollama": {
-            "npm": "@ai-sdk/openai-compatible",
+            "package": "aisdk:@ai-sdk/openai-compatible",
             "name": "Ollama (server)",
-            "options": {
+            "settings": {
                 "baseURL": "http://127.0.0.1:11434/v1"
             },
             "models": {
@@ -247,84 +253,63 @@ ${MODEL_ENTRIES}
             }
         }
     },
-    "permission": {
-        "edit": {
-            "*": "ask",
-            "*.lock": "deny",
-            "*.env": "deny",
-            "*.env.*": "deny"
-        },
-        "bash": {
-            "*": "ask",
-            "git status *": "allow",
-            "git diff *": "allow",
-            "git pull *": "allow",
-            "git commit *": "deny",
-            "git push *": "ask",
-            "git checkout *": "ask",
-            "git reset *": "deny",
-            "git rebase *": "ask",
-            "rm *": "deny",
-            "rm -rf": "deny",
-            "mv *": "ask",
-            "cp *": "ask",
-            "grep *": "allow",
-            "cat *": "allow",
-            "ls *": "allow",
-            "find *": "allow",
-            "head *": "allow",
-            "tail *": "allow",
-            "wc *": "allow"
-        },
-        "read": {
-            "*": "allow",
-            "*.env": "deny",
-            "*.env.*": "deny"
-        },
-        "webfetch": "ask",
-        "external_directory": "deny",
-        "doom_loop": "deny"
-    },
-    "agent": {
+    "permissions": [
+        { "action": "edit", "resource": "*", "effect": "ask" },
+        { "action": "edit", "resource": "*.lock", "effect": "deny" },
+        { "action": "edit", "resource": "*.env", "effect": "deny" },
+        { "action": "edit", "resource": "*.env.*", "effect": "deny" },
+        { "action": "shell", "resource": "*", "effect": "ask" },
+        { "action": "shell", "resource": "git status *", "effect": "allow" },
+        { "action": "shell", "resource": "git diff *", "effect": "allow" },
+        { "action": "shell", "resource": "git pull *", "effect": "allow" },
+        { "action": "shell", "resource": "git commit *", "effect": "deny" },
+        { "action": "shell", "resource": "git push *", "effect": "ask" },
+        { "action": "shell", "resource": "git checkout *", "effect": "ask" },
+        { "action": "shell", "resource": "git reset *", "effect": "deny" },
+        { "action": "shell", "resource": "git rebase *", "effect": "ask" },
+        { "action": "shell", "resource": "rm *", "effect": "deny" },
+        { "action": "shell", "resource": "rm -rf", "effect": "deny" },
+        { "action": "shell", "resource": "mv *", "effect": "ask" },
+        { "action": "shell", "resource": "cp *", "effect": "ask" },
+        { "action": "shell", "resource": "grep *", "effect": "allow" },
+        { "action": "shell", "resource": "cat *", "effect": "allow" },
+        { "action": "shell", "resource": "ls *", "effect": "allow" },
+        { "action": "shell", "resource": "find *", "effect": "allow" },
+        { "action": "shell", "resource": "head *", "effect": "allow" },
+        { "action": "shell", "resource": "tail *", "effect": "allow" },
+        { "action": "shell", "resource": "wc *", "effect": "allow" },
+        { "action": "read", "resource": "*", "effect": "allow" },
+        { "action": "read", "resource": "*.env", "effect": "deny" },
+        { "action": "read", "resource": "*.env.*", "effect": "deny" },
+        { "action": "webfetch", "resource": "*", "effect": "ask" },
+        { "action": "external_directory", "resource": "*", "effect": "deny" }
+    ],
+    "agents": {
         "build": {
-            "model": "ollama/${BUILD_KEY}",
+            "model": "ollama/${BUILD_KEY}#zero-temperature",
             "mode": "primary",
             "description": "Development agent with safety guardrails",
-            "temperature": 0,
             "steps": 15,
-            "permission": {
-                "edit": { "*": "ask" },
-                "bash": {
-                    "*": "ask",
-                    "git commit *": "deny",
-                    "git push *": "deny",
-                    "rm *": "deny",
-                    "rm -rf": "deny",
-                    "grep *": "allow",
-                    "cat *": "allow",
-                    "ls *": "allow"
-                }
-            }
+            "permissions": [
+                { "action": "shell", "resource": "git push *", "effect": "deny" }
+            ]
         },
         "plan": {
-            "model": "ollama/${PLAN_KEY}",
+            "model": "ollama/${PLAN_KEY}#zero-temperature",
             "mode": "primary",
             "description": "Read-only analysis and planning",
-            "temperature": 0,
             "steps": 10,
-            "permission": {
-                "edit": "deny",
-                "bash": {
-                    "*": "deny",
-                    "grep *": "allow",
-                    "cat *": "allow",
-                    "ls *": "allow",
-                    "find *": "allow",
-                    "git status *": "allow",
-                    "git diff *": "allow",
-                    "git log *": "allow"
-                }
-            }
+            "permissions": [
+                { "action": "edit", "resource": "*", "effect": "deny" },
+                { "action": "shell", "resource": "*", "effect": "deny" },
+                { "action": "shell", "resource": "grep *", "effect": "allow" },
+                { "action": "shell", "resource": "cat *", "effect": "allow" },
+                { "action": "shell", "resource": "ls *", "effect": "allow" },
+                { "action": "shell", "resource": "find *", "effect": "allow" },
+                { "action": "shell", "resource": "git status *", "effect": "allow" },
+                { "action": "shell", "resource": "git diff *", "effect": "allow" },
+                { "action": "shell", "resource": "git log *", "effect": "allow" }
+            ]
         }
     }
 }
