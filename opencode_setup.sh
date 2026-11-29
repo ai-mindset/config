@@ -88,6 +88,53 @@ if [[ $GEN_OPENCODE == false && $GEN_AGENTS == false ]]; then
     exit 0
 fi
 
+# --- Optional Inkling 2 Mini GGUF import on the server ---
+# Requires the server's llama.cpp runtime with inkling2_loop support (we used
+# b12613 + Vulkan). The stock Ollama 0.40.17 runtime could not load this GGUF.
+if [[ $GEN_OPENCODE == true ]]; then
+    echo ""
+    read "REPLY?Prepare Inkling 2 Mini GGUF on server (up to 18 GB download)? [y/N]: "
+    if [[ "$REPLY" =~ ^[Yy]$ ]]; then
+        ssh -T server 'bash -s' <<'INKLING_SETUP'
+set -euo pipefail
+export OLLAMA_HOST=http://127.0.0.1:11434
+curl --noproxy '*' --fail --silent --show-error --max-time 10 \
+    "$OLLAMA_HOST/api/version" >/dev/null
+
+if /usr/local/bin/ollama show inkling2-gguf >/dev/null 2>&1; then
+    echo "Using existing inkling2-gguf model."
+else
+    inkling_stage=$(mktemp -d /var/tmp/inkling-gguf-import.XXXXXXXX)
+    trap 'rm -rf -- "$inkling_stage"' EXIT
+    cd "$inkling_stage"
+
+    curl --fail --location --retry 3 \
+        --output inkling2-q4_k_m.gguf \
+        'https://huggingface.co/bartowski/thinkingmachines_Inkling-2-Mini-GGUF/resolve/76d57028717ed7c63f5e90de75234cae0bc9b360/thinkingmachines_Inkling-2-Mini-Q4_K_M.gguf'
+    printf '%s  %s\n' \
+        ed38ac618a24ee65142c27073783a80aa3b100546a21212d59690c9081945a9b \
+        inkling2-q4_k_m.gguf | sha256sum --check
+
+    cat > Modelfile <<'INKLING_MODELFILE'
+FROM ./inkling2-q4_k_m.gguf
+RENDERER inkling2
+PARSER inkling2
+PARAMETER num_ctx 8192
+PARAMETER num_batch 256
+PARAMETER num_gpu 99
+PARAMETER stop "<|content_model_end_sampling|>"
+INKLING_MODELFILE
+    /usr/local/bin/ollama create inkling2-gguf -f Modelfile
+fi
+
+# Close stdin so the CLI cannot consume the remaining SSH script as a prompt.
+/usr/local/bin/ollama run --think=false inkling2-gguf \
+    "What is 2 + 2? Reply with the number only." </dev/null
+/usr/local/bin/ollama ps
+INKLING_SETUP
+    fi
+fi
+
 # --- Fetch model list ---
 MODELS=$(curl -s http://127.0.0.1:11434/v1/models)
 if [[ -z "$MODELS" ]]; then
@@ -134,7 +181,7 @@ if not ids:
     print('ERROR: No non-embedding models found.', file=sys.stderr)
     sys.exit(1)
 
-BUILD_CANDIDATES = ['qwen3.8:27b', 'gemma4:31b', 'nemotron-cascade-2:30b']
+BUILD_CANDIDATES = ['qwen3.8:27b', 'inkling2-gguf:latest', 'nemotron-cascade-2:30b']
 PLAN_CANDIDATES  = ['nemotron-3-super:latest', 'qwen3.5:122b', 'gpt-oss:120b', 'glm-4.7-flash:latest']
 
 def sanitise(mid): return re.sub(r'[^a-zA-Z0-9]', '_', mid)
