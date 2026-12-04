@@ -135,7 +135,7 @@ if not ids:
     sys.exit(1)
 
 BUILD_CANDIDATES = ['qwen3.8:27b', 'inkling-2-mini:latest', 'nemotron-3.5-lightning:30b']
-PLAN_CANDIDATES  = ['nemotron-3-super:latest', 'qwen3.5:122b', 'gpt-oss:120b', 'glm-4.7-flash:latest']
+PLAN_CANDIDATES  = ['nemotron-3.5-lightning:30b', 'qwen3.5:122b', 'gpt-oss:120b', 'glm-4.7-flash:latest']
 
 def sanitise(mid): return re.sub(r'[^a-zA-Z0-9]', '_', mid)
 def pretty_name(mid): return re.sub(r'[_:\.\-]+', ' ', mid).title()
