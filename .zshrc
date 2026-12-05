@@ -422,7 +422,7 @@ function activate-venv() {
   export PATH="$VIRTUAL_ENV/bin:$_OLD_PATH"
 }
 
-# Autoload .venv when it exists in dir. Deactivate when navigating out of dir
+# Autoload the current directory's .venv, falling back to the home virtualenv
 function python_venv() {
     local MYVENV="./.venv"
 
@@ -438,9 +438,10 @@ function python_venv() {
             # Activate this one
             source $MYVENV/bin/activate > /dev/null 2>&1
         fi
-    # If no .venv exists and a venv is active, deactivate it
-    elif [[ -n "$VIRTUAL_ENV" ]]; then
-        deactivate > /dev/null 2>&1
+    # Use the home virtualenv when this directory has no project .venv
+    elif [[ "$VIRTUAL_ENV" != "$HOME/.venv" ]]; then
+        [[ -n "$VIRTUAL_ENV" ]] && deactivate > /dev/null 2>&1
+        source "$HOME/.venv/bin/activate"
     fi
 }
 
