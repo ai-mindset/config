@@ -1,0 +1,5 @@
+# Frontier quality: current-gen Sol, high effort.
+# Use when answer quality matters more than token cost.
+# Run with: codex --profile frontier
+model = "gpt-6.2-sol"
+model_reasoning_effort = "high"

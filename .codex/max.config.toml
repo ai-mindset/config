@@ -1,0 +1,5 @@
+# Max power: most capable model (Astra), deepest reasoning.
+# Use for the hardest problems.
+# Run with: codex --profile max
+model = "gpt-6.2-astra"
+model_reasoning_effort = "xhigh"

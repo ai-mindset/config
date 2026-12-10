@@ -1,0 +1,5 @@
+# Cheap gear: fast, affordable model, low effort.
+# Use for easy or throwaway tasks.
+# Run with: codex --profile cheap
+model = "gpt-6-luna"
+model_reasoning_effort = "low"

@@ -1,5 +1,0 @@
-model = "gpt-5.5"
-model_reasoning_effort = "medium"
-
-# Uncomment if desired
-service_tier = "fast"

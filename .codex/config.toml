@@ -6,17 +6,23 @@ allow_login_shell = false
 
 personality = "pragmatic"
 web_search = "cached"
+
+# Default model: previous-gen Sol — best performance-per-token for daily work.
+# Frontier 6.2-Sol is one profile away (`frontier`); Astra for the hardest work.
 model = "gpt-6.1-sol"
-model_reasoning_effort = "xhigh"
+model_reasoning_effort = "high"
+plan_mode_reasoning_effort = "high"
+# Keep the default tier for daily work to conserve Pro usage.
+# The "fast" tier (2x speed, higher usage) is available via profiles.
 service_tier = "default"
 
-[analytics]  
-enabled = false  
-  
-[feedback]  
-enabled = false  
-  
-[otel]  
+[analytics]
+enabled = false
+
+[feedback]
+enabled = false
+
+[otel]
 exporter = "none"
 log_user_prompt = false
 
@@ -42,6 +48,25 @@ glob_scan_max_depth = 8
 [permissions.workspace-no-env.network]
 enabled = false
 
+# Profiles: standalone <name>.config.toml files in this directory.
+# Run with `codex --profile <name>`.
+#   (none)    -> gpt-6.1-sol + high     workhorse: daily data/ML QA
+#   frontier  -> gpt-6.2-sol + high     quality > cost
+#   max       -> gpt-6.2-astra + xhigh  hardest problems
+#   cheap     -> gpt-6-luna + low       easy / throwaway tasks
+# One-off knobs (no extra profile needed):
+#   --config service_tier=fast          2x speed, 2x usage
+#   --config agents.enabled=false       single-agent only
+# Do NOT add [profiles.*] tables here — they are legacy and break --profile.
+
 [tui]
 session_picker_view = "comfortable"
 screen_reader_detection_done = true
+terminal_title = ["activity", "project-name"]
+
+[tui.model_availability_nux]
+gpt-6-astra = 3
+"gpt-6.1-sol" = 1
+
+[projects."/mnt/data/git/nhp_products"]
+trust_level = "trusted"
