@@ -4,9 +4,15 @@ A set of utilities and configurations that make my life easier
 
 ## `opencode_setup.sh`
 
-Interactive Zsh setup for OpenCode V2 with an Ollama server over SSH. Requires Python 3, curl, and SSH. Generates `~/.opencode/opencode.json` with native V2 providers, model capabilities, and ordered permissions for build and plan agents. Both agents use a zero-temperature model variant, with thinking enabled.
+OpenCode V2 with Ollama over SSH. Requires Zsh, Python 3, curl, SSH, and an active tunnel during setup and use.
 
-Run `zsh opencode_setup.sh`, choose `opencode.json` (or both files), and confirm regeneration to replace an existing V1 config. Keep the SSH tunnel to Ollama available while selecting models.
+Run `zsh opencode_setup.sh`, choose `opencode.json` (or both files), and confirm regeneration of `~/.opencode/opencode.json`.
+
+- Models: validates completion/tool support and 64k context capacity; creates or refreshes `<model>-opencode-64k:<tag>` aliases with `num_ctx=65536`, preserving originals. Uses native Ollama discovery.
+- Agents: 100 steps, zero temperature, model-default thinking.
+- Permissions: Build permits ordinary edits; Plan stays read-only. Lock/environment-file edits are denied; `rg` is allowed. Other shell approval rules remain.
+
+After loading a model, run `ollama ps` on the server and verify `CONTEXT` is `65536`; allocation requires sufficient server memory.
 
 ## `ocr.sh`[^1]
 
